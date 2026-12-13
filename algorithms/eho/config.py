@@ -26,6 +26,8 @@ class EHOConfig:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, Integral):
                 raise ValueError(f"{name} must be an integer")
+            # Use Python integers for population and evaluation budget arithmetic.
+            object.__setattr__(self, name, int(value))
 
         if self.n_clans < 1:
             raise ValueError("n_clans must be positive")
@@ -45,4 +47,4 @@ class EHOConfig:
 
     @property
     def population_size(self) -> int:
-        return int(self.n_clans) * int(self.elephants_per_clan)
+        return self.n_clans * self.elephants_per_clan

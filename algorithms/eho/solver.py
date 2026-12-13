@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Integral, Real
+from statistics import mean
 from time import perf_counter
 
 import numpy as np
@@ -57,6 +58,15 @@ def _integer(name: str, value: int, minimum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, Integral) or value < minimum:
         raise ValueError(f"{name} must be an integer >= {minimum}")
     return int(value)
+
+
+def _mean_score(scores: NDArray[np.float64]) -> float:
+    # A sum can overflow even when every score and their average are finite.
+    with np.errstate(over="ignore", invalid="ignore"):
+        average = float(scores.mean())
+    if isfinite(average):
+        return average
+    return mean(map(float, scores.flat))
 
 
 def solve(
@@ -161,7 +171,7 @@ def solve(
             evaluations=evaluations,
             population_best=population_best,
             best_so_far=best_score,
-            mean=float(scores.mean()),
+            mean=_mean_score(scores),
             diversity=float(positions.std(axis=0).mean()),
             elapsed_s=perf_counter() - start,
         )

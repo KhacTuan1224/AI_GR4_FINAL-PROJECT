@@ -113,6 +113,31 @@ def test_full_step_budget_and_callbacks(codec, variant, budget, used, steps):
         events[-1].generation = 7
 
 
+@pytest.mark.parametrize("count_type", [np.int8, np.uint8])
+def test_v2_budget_with_narrow_numpy_counts(count_type):
+    config = EHOConfig(
+        n_clans=count_type(12),
+        elephants_per_clan=count_type(13),
+        n_separated=count_type(11),
+        n_kel=count_type(1),
+    )
+    # Initialization costs 156 calls. One full V2 step costs 156 + 132.
+    objective = Mock(return_value=0.0)
+    result = solve(
+        objective, config, variant="V2", dimension=2, max_evaluations=444, max_generations=2
+    )
+    assert result.stop_reason == "max_evaluations"
+    assert result.generations == 1
+    assert objective.call_count == result.evaluations == 444
+
+
+@pytest.mark.parametrize("value", [1e308, -1e308])
+def test_mean_stays_finite_for_large_finite_scores(value):
+    result = solve(lambda z: value, SMALL, dimension=1, max_generations=1)
+    for row in result.history:
+        assert row.mean == pytest.approx(value)
+
+
 @pytest.mark.parametrize(
     "limits,reason,steps",
     [
