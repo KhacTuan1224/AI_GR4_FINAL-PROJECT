@@ -24,6 +24,7 @@ class Encoding:
     def __init__(self, edges, ods):
         self.edges = tuple(edges)
         self.ods = tuple(ods)
+        self.demand_total = sum(od.demand for od in self.ods)
         edge_index = {e: i for i, e in enumerate(self.edges)}
         if len(edge_index) != len(self.edges):
             raise ValueError("Parallel links require distinct edge IDs")
@@ -80,3 +81,42 @@ class Encoding:
 
     def edge_map(self, decoded):
         return dict(zip(self.edges, map(float, decoded.edge_flows), strict=True))
+
+
+class Score(NamedTuple):
+    total: float
+    tstt: float
+    unmet: float
+    violation: float
+    max_ratio: float
+
+
+def make_fitness(codec, travel_time, capacities, hard_limits=None, lambda_u=1000., lambda_v=1000.):
+    """travel_time(edge_vector) returns *only* the unpenalized system travel time."""
+    capacities = np.asarray(capacities, dtype=float)
+    if capacities.shape != (len(codec.edges),) or not np.all(np.isfinite(capacities)) or np.any(capacities <= 0):
+        raise ValueError("One positive BPR capacity per edge required")
+    limits = None if hard_limits is None else np.asarray(hard_limits, dtype=float)
+    if limits is not None and (limits.shape != capacities.shape or np.any(np.isnan(limits)) or np.any(limits < 0)):
+        raise ValueError("Invalid hard limits; use infinity for unrestricted edges")
+    if not all(isfinite(v) and v >= 0 for v in (lambda_u, lambda_v)):
+        raise ValueError("Penalty coefficients must be finite and nonnegative")
+
+    def score(z):
+        decoded = codec.decode(z)
+        x = decoded.edge_flows
+        tstt = float(travel_time(x))
+        if not isfinite(tstt) or tstt < 0:
+            raise ValueError("Invalid unpenalized TSTT")
+        excess = 0.0 if limits is None else float(np.maximum(x - limits, 0).sum())
+        return Score(tstt + lambda_u * decoded.unmet + lambda_v * excess, tstt,
+                     decoded.unmet, excess, float(np.max(x / capacities, initial=0)))
+    return score
+
+
+def domain_travel_time(codec, evaluate, network, demand, get_tstt=lambda m: m.tstt):
+    """Adapt the team's evaluate(network, demand, edge_flows) -> Metrics."""
+    def travel_time(x):
+        by_edge = dict(zip(codec.edges, map(float, x), strict=True))
+        return get_tstt(evaluate(network, demand, by_edge))
+    return travel_time

@@ -63,3 +63,27 @@ def yen(graph, source, target, k, shortest=dijkstra):
             break
         accepted.append(heappop(candidates)[1])
     return accepted
+
+
+def astar_oracle(astar, network, edge_cost, heuristic):
+    """Bind the TV1 Network and callbacks in TV1's own callable format.
+
+    The adjacency map passed to yen must describe the same edges and costs.
+    TV1 must return a SearchResult with path=None or [] on an unreachable spur.
+    """
+    def shortest(graph, source, target, banned_edges, banned_nodes):
+        result = astar(network, source, target, edge_cost, heuristic, weight=1.0,
+                       banned_edges=banned_edges, banned_nodes=banned_nodes)
+        if result is None or result.path is None:
+            return None
+        path = tuple(result.path)
+        if not path:
+            return None
+        if (path[0], path[-1]) != (source, target) or len(set(path)) != len(path):
+            raise ValueError("A* must return a simple path between the requested endpoints")
+        if any(node in banned_nodes for node in path) or any(
+            v not in graph.get(u, {}) or (u, v) in banned_edges for u, v in zip(path, path[1:])
+        ):
+            raise ValueError("A* returned a missing or banned link or node")
+        return path
+    return shortest
