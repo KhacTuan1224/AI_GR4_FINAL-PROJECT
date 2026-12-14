@@ -1,40 +1,37 @@
-"""Heuristic cho A*. Mọi hàm trả về h(node, target).
+"""Heuristic h(node, target) cho A*.
 
-Vì chi phí biên MC_e >= t_e(x_e) >= t0_e, heuristic nào chấp nhận được với t0
-thì vẫn chấp nhận được trong suốt quá trình phân luồng, chỉ cần tính một lần.
+Mọi heuristic đều tính trên t0. Vì MC_e >= t_e(x_e) >= t0_e nên chúng vẫn
+admissible và consistent trong suốt quá trình phân luồng, chỉ cần tạo một lần.
 """
 from heapq import heappop, heappush
 from math import hypot, inf
 
 import numpy as np
 
+HEURISTICS = ("zero", "euclid", "manhattan", "alt")
+
 
 def euclid(a, b):
     return hypot(a[0] - b[0], a[1] - b[1])
 
 
-def manhattan_dist(a, b):
+def manhattan(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
 def speed_bound(network, metric=euclid):
-    """rho = min_e t0_e / dist(u, v): tốc độ nhanh nhất trên mạng (bỏ cạnh dài 0)."""
-    ratios = []
-    for e in network.edges:
-        d = metric(network.nodes[e.u], network.nodes[e.v])
-        if d > 0:
-            ratios.append(e.t0 / d)
-    return min(ratios) if ratios else 0.0
+    """rho = min_e t0_e / metric(u, v), bỏ qua cạnh có độ dài 0."""
+    ratios = [e.t0 / d for e in network.edges
+              if (d := metric(network.nodes[e.u], network.nodes[e.v])) > 0]
+    return min(ratios, default=0.0)
 
 
 def zero_heuristic(network=None):
-    """h = 0: A* thành Dijkstra."""
     return lambda node, target: 0.0
 
 
-def _scaled_metric(network, metric):
-    rho = speed_bound(network, metric)
-    coords = network.nodes
+def scaled_heuristic(network, metric):
+    rho, coords = speed_bound(network, metric), network.nodes
 
     def h(node, target):
         return rho * metric(coords[node], coords[target])
@@ -43,34 +40,25 @@ def _scaled_metric(network, metric):
 
 
 def euclidean_heuristic(network):
-    """h(v) = rho * euclid(v, đích). Admissible và consistent nhờ bất đẳng thức tam giác."""
-    return _scaled_metric(network, euclid)
+    return scaled_heuristic(network, euclid)
 
 
 def manhattan_heuristic(network):
-    """h(v) = rho_M * manhattan(v, đích) với rho_M tính theo khoảng cách Manhattan.
-
-    Manhattan cũng là một metric nên h vẫn admissible với rho_M riêng;
-    trên lưới ô vuông h này sát hơn Euclid.
-    """
-    return _scaled_metric(network, manhattan_dist)
+    return scaled_heuristic(network, manhattan)
 
 
-def _dijkstra_all(network, source, reverse=False):
-    """Khoảng cách t0 từ source tới mọi nút (reverse=True: từ mọi nút tới source)."""
-    adj = {n: [] for n in network.nodes}
+def shortest_distances(network, source, reverse=False):
+    """Dijkstra trên t0: khoảng cách source -> mọi nút (reverse: mọi nút -> source)."""
+    adjacency = {n: [] for n in network.nodes}
     for e in network.edges:
-        if reverse:
-            adj[e.v].append((e.u, e.t0))
-        else:
-            adj[e.u].append((e.v, e.t0))
-    dist = {source: 0.0}
-    queue = [(0.0, source)]
+        u, v = (e.v, e.u) if reverse else (e.u, e.v)
+        adjacency[u].append((v, e.t0))
+    dist, queue = {source: 0.0}, [(0.0, source)]
     while queue:
         d, u = heappop(queue)
         if d > dist[u]:
             continue
-        for v, w in adj[u]:
+        for v, w in adjacency[u]:
             if d + w < dist.get(v, inf):
                 dist[v] = d + w
                 heappush(queue, (d + w, v))
@@ -78,52 +66,42 @@ def _dijkstra_all(network, source, reverse=False):
 
 
 class ALTHeuristic:
-    """ALT (A*, Landmarks, Triangle inequality) trên chi phí t0.
-
-    h(v) = max_L max(d(L, t) - d(L, v), d(v, L) - d(t, L)).
-    Landmark chọn theo kiểu xa nhất (farthest selection), bắt đầu ngẫu nhiên theo seed.
-    """
+    """h(v) = max_L max(d(L, t) - d(L, v), d(v, L) - d(t, L)), landmark chọn theo kiểu xa nhất."""
 
     def __init__(self, network, n_landmarks=4, seed=0):
         nodes = sorted(network.nodes)
-        rng = np.random.default_rng(seed)
-        self.landmarks = [nodes[int(rng.integers(len(nodes)))]]
-        self.forward, self.backward = [], []
-        while True:
-            last = self.landmarks[-1]
-            self.forward.append(_dijkstra_all(network, last))
-            self.backward.append(_dijkstra_all(network, last, reverse=True))
-            if len(self.landmarks) >= min(n_landmarks, len(nodes)):
-                break
-            score = {n: min(f.get(n, inf) + b.get(n, inf) for f, b in zip(self.forward, self.backward))
-                     for n in nodes if n not in self.landmarks}
-            reachable = {n: s for n, s in score.items() if s < inf}
-            pool = reachable or score
-            self.landmarks.append(max(pool, key=lambda n: (pool[n], -n)))
+        self.network = network
+        self.landmarks, self.forward, self.backward = [], [], []
+        self._add(nodes[int(np.random.default_rng(seed).integers(len(nodes)))])
+        while len(self.landmarks) < min(n_landmarks, len(nodes)):
+            self._add(self._farthest(nodes))
 
     def __call__(self, node, target):
         best = 0.0
-        for fwd, bwd in zip(self.forward, self.backward):
-            lt, lv = fwd.get(target, inf), fwd.get(node, inf)
-            if lt < inf and lv < inf:
-                best = max(best, lt - lv)
-            vl, tl = bwd.get(node, inf), bwd.get(target, inf)
-            if vl < inf and tl < inf:
-                best = max(best, vl - tl)
+        for to_l, from_l in zip(self.forward, self.backward):
+            best = max(best, _gap(to_l, target, node), _gap(from_l, node, target))
         return best
 
+    def _add(self, landmark):
+        self.landmarks.append(landmark)
+        self.forward.append(shortest_distances(self.network, landmark))
+        self.backward.append(shortest_distances(self.network, landmark, reverse=True))
 
-HEURISTICS = ("zero", "euclid", "manhattan", "alt")
+    def _farthest(self, nodes):
+        def nearest_landmark(n):
+            return min(dist.get(n, inf) for dist in self.forward)
+        free = [n for n in nodes if n not in self.landmarks]
+        reachable = [n for n in free if nearest_landmark(n) < inf] or free
+        return max(reachable, key=nearest_landmark)
 
 
-def make_heuristic(name, network, **kwargs):
-    name = name.lower()
-    if name == "zero":
-        return zero_heuristic(network)
-    if name == "euclid":
-        return euclidean_heuristic(network)
-    if name == "manhattan":
-        return manhattan_heuristic(network)
-    if name == "alt":
-        return ALTHeuristic(network, **kwargs)
-    raise ValueError(f"Heuristic không hợp lệ: {name}. Chọn một trong {HEURISTICS}")
+def _gap(dist, a, b):
+    return dist[a] - dist[b] if a in dist and b in dist else 0.0
+
+
+def make_heuristic(name, network, **options):
+    builders = {"zero": zero_heuristic, "euclid": euclidean_heuristic,
+                "manhattan": manhattan_heuristic, "alt": ALTHeuristic}
+    if name not in builders:
+        raise ValueError(f"Heuristic không hợp lệ: {name}. Chọn một trong {HEURISTICS}")
+    return builders[name](network, **options)

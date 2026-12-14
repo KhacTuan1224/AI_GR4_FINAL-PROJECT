@@ -1,12 +1,5 @@
-"""Phân luồng tăng dần (Incremental Assignment) dùng A* làm bộ tìm đường.
-
-Mỗi cặp OD chia thành N gói Δ = q / N. Các gói được xếp xoay vòng giữa các cặp OD:
-vòng 1 gửi gói thứ nhất của mọi cặp, vòng 2 gửi gói thứ hai, ...
-Trước mỗi gói, trọng số cạnh được cập nhật theo luồng hiện tại:
-- SO: chi phí biên MC_e = t_e(x_e) + x_e * t'_e(x_e)
-- UE: thời gian đi t_e(x_e)
-Nếu bật sức chứa cứng, cạnh có u_e - x_e < Δ bị cấm; gói không có đường thì tính là unmet.
-"""
+"""Phân luồng tăng dần: mỗi cặp OD chia thành N gói, các gói xếp xoay vòng giữa các cặp OD,
+mỗi gói đi theo đường A* rẻ nhất với chi phí hiện tại (SO: chi phí biên, UE: thời gian đi)."""
 from collections import defaultdict
 from time import perf_counter
 
@@ -21,73 +14,79 @@ from domain.metrics import RunResult, evaluate
 def incremental_assignment(network, demand, n_packets=10, cost_type="SO", heuristic="euclid",
                            weight=1.0, hard_capacity=False, record_expansions=False,
                            heuristic_options=None, on_packet=None):
-    """Trả về RunResult. path_flows theo thứ tự demand.ods, dạng {tuple(path): flow}.
+    """path_flows theo thứ tự demand.ods, mỗi phần tử là {tuple(path): flow}.
 
-    hard_capacity: dùng network.limit (xem Network.with_limits) làm sức chứa cứng.
-    record_expansions: lưu thứ tự nút mở rộng của từng lần gọi A* (cho GUI hoạt hình).
-    on_packet(round, od, search_result, x): callback sau mỗi gói (cho GUI chạy từng bước).
+    hard_capacity: cấm cạnh còn dư u_e - x_e < Δ, gói không có đường tính vào unmet.
+    on_packet(round, od, search_result, x): gọi sau mỗi gói, dùng cho GUI chạy từng bước.
     """
     if n_packets < 1:
         raise ValueError("n_packets phải >= 1")
     start = perf_counter()
     h = make_heuristic(heuristic, network, **(heuristic_options or {})) \
         if isinstance(heuristic, str) else heuristic
-
     x = np.zeros(network.n_edges)
-    index = network.index
-    path_flows = [defaultdict(float) for _ in demand.ods]
-    unmet = 0.0
+    path_flows = [defaultdict(float) for _ in range(len(demand))]
     stats = {"searches": 0, "expanded": 0, "generated": 0, "max_open": 0, "failed": 0}
-    expansions, history = [], []
+    unmet, history, expansions = 0.0, [], []
 
-    for k in range(n_packets):
+    def route(origin, destination, delta):
+        costs = edge_costs(network, x, cost_type)
+        banned = saturated_edges(network, x, delta) if hard_capacity else frozenset()
+        cost = lambda u, v: costs[network.index[(u, v)]]
+        return astar(network, origin, destination, cost, h, weight, banned_edges=banned)
+
+    for round_no in range(1, n_packets + 1):
         for j, ((o, d), q) in enumerate(demand):
             delta = q / n_packets
-            costs = edge_costs(network, x, cost_type)
-            banned = frozenset()
-            if hard_capacity:
-                free = network.limit - x
-                banned = frozenset(key for key, i in index.items() if free[i] < delta - 1e-9)
-            result = astar(network, o, d, lambda u, v: costs[index[(u, v)]], h, weight,
-                           banned_edges=banned)
-            stats["searches"] += 1
-            stats["expanded"] += result.n_expanded
-            stats["generated"] += result.n_generated
-            stats["max_open"] = max(stats["max_open"], result.max_open)
-            if record_expansions:
-                expansions.append({"round": k + 1, "od": (o, d), "path": result.path,
-                                   "expanded": result.expanded_order})
-            if result.path is None:
-                unmet += delta
-                stats["failed"] += 1
+            found = route(o, d, delta)
+            _count(stats, found)
+            if found.found:
+                _load(network, x, found.path, delta)
+                path_flows[j][tuple(found.path)] += delta
             else:
-                for u, v in zip(result.path, result.path[1:]):
-                    x[index[(u, v)]] += delta
-                path_flows[j][tuple(result.path)] += delta
-            if on_packet is not None:
-                on_packet(k + 1, (o, d), result, x.copy())
+                unmet += delta
+            if record_expansions:
+                expansions.append({"round": round_no, "od": (o, d), "path": found.path,
+                                   "expanded": found.expanded_order})
+            if on_packet:
+                on_packet(round_no, (o, d), found, x.copy())
         history.append(evaluate(network, demand, x, unmet).tstt)
 
-    runtime = perf_counter() - start
-    metrics = evaluate(network, demand, x, unmet)
     if record_expansions:
         stats["expansions"] = expansions
-    params = {"heuristic": heuristic if isinstance(heuristic, str) else type(heuristic).__name__,
-              "weight": weight, "n_packets": n_packets, "cost_type": cost_type,
-              "hard_capacity": hard_capacity}
     return RunResult(
         algorithm="A* incremental assignment",
         network=network.name,
-        edge_flows={key: float(x[i]) for key, i in index.items()},
+        edge_flows={key: float(x[i]) for key, i in network.index.items()},
         path_flows=[dict(p) for p in path_flows],
-        metrics=metrics,
-        runtime=runtime,
-        params=params,
+        metrics=evaluate(network, demand, x, unmet),
+        runtime=perf_counter() - start,
+        params={"heuristic": heuristic if isinstance(heuristic, str) else type(heuristic).__name__,
+                "weight": weight, "n_packets": n_packets, "cost_type": cost_type,
+                "hard_capacity": hard_capacity},
         stats=stats,
         history=history,
     )
 
 
 def all_or_nothing(network, demand, cost_type="UE", heuristic="euclid", **kwargs):
-    """N = 1: mỗi cặp OD dồn hết nhu cầu lên một đường rẻ nhất."""
+    """N = 1: dồn toàn bộ nhu cầu mỗi cặp OD lên một đường."""
     return incremental_assignment(network, demand, 1, cost_type, heuristic, **kwargs)
+
+
+def saturated_edges(network, x, delta):
+    full = network.limit - x < delta - 1e-9
+    return frozenset(key for key, i in network.index.items() if full[i])
+
+
+def _load(network, x, path, delta):
+    for edge in zip(path, path[1:]):
+        x[network.index[edge]] += delta
+
+
+def _count(stats, found):
+    stats["searches"] += 1
+    stats["expanded"] += found.n_expanded
+    stats["generated"] += found.n_generated
+    stats["max_open"] = max(stats["max_open"], found.max_open)
+    stats["failed"] += not found.found
