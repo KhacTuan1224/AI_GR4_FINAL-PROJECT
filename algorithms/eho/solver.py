@@ -1,6 +1,7 @@
 """Main loop of the standard EHO (Algorithm 11) with history, stopping rules and a GUI callback."""
 
 from dataclasses import dataclass, field
+from functools import partial
 from time import perf_counter
 from typing import Callable
 
@@ -46,13 +47,26 @@ def solve(
     dimension: int,
     config: EHOConfig,
     callback: Callable[[GenerationRecord], bool | None] | None = None,
+    step: Callable | None = None,
+    initial: NDArray[np.float64] | None = None,
+    generation_cost: int | None = None,
 ) -> EHOResult:
     """Minimize objective over [lower, upper]^dimension.
 
     callback(record) runs after every generation; returning True stops the run.
+    step(population, fitness, rng, leaders) -> (population, fitness, evaluations) replaces the
+    book's generation (used by the variants); initial replaces the random start positions;
+    generation_cost is the number of evaluations one generation needs (default: population size).
     """
     start = perf_counter()
     population, rng = initialize_population(config, dimension)
+    if initial is not None:
+        if np.shape(initial) != population.shape:
+            raise ValueError("initial must have shape (n_clans, elephants_per_clan, dimension)")
+        population = np.array(initial, dtype=float)
+    step = step or partial(book_step, objective, config)
+    cost = generation_cost or config.population_size
+
     fitness = evaluate(objective, population)
     evaluations = fitness.size
     clan_best, clan_best_fitness = clan_leaders(population, fitness)
@@ -60,11 +74,9 @@ def solve(
     history = [record(0, evaluations, best_fitness, population, fitness)]
     stagnant = 0
 
-    while not (reason := stop_reason(config, history[-1], stagnant, perf_counter() - start)):
-        new = update_population(population, fitness, config, rng, clan_best)
-        new_fitness = evaluate(objective, new)
-        evaluations += new_fitness.size
-        population, fitness = keep_elites(population, fitness, new, new_fitness, config.n_kel)
+    while not (reason := stop_reason(config, history[-1], stagnant, perf_counter() - start, cost)):
+        population, fitness, used = step(population, fitness, rng, clan_best)
+        evaluations += used
 
         clan_best, clan_best_fitness = clan_leaders(population, fitness, clan_best, clan_best_fitness)
         candidate, candidate_fitness = global_best(clan_best, clan_best_fitness)
@@ -78,6 +90,14 @@ def solve(
             break
 
     return EHOResult(best_position.copy(), best_fitness, reason, perf_counter() - start, history)
+
+
+def book_step(objective, config, population, fitness, rng, leaders):
+    """One generation of Algorithm 11 (lines 15-34), plus nKEL elitism when n_kel > 0."""
+    new = update_population(population, fitness, config, rng, leaders)
+    new_fitness = evaluate(objective, new)
+    population, fitness = keep_elites(population, fitness, new, new_fitness, config.n_kel)
+    return population, fitness, new_fitness.size
 
 
 def evaluate(objective: Objective, population: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -108,10 +128,10 @@ def record(generation, evaluations, best, population, fitness) -> GenerationReco
                             float(fitness.mean()), diversity)
 
 
-def stop_reason(config: EHOConfig, last: GenerationRecord, stagnant: int, elapsed: float) -> str:
+def stop_reason(config: EHOConfig, last: GenerationRecord, stagnant: int, elapsed: float, cost: int) -> str:
     if last.generation >= config.max_generations:
         return "max_generations"
-    if config.max_evaluations is not None and last.evaluations + config.population_size > config.max_evaluations:
+    if config.max_evaluations is not None and last.evaluations + cost > config.max_evaluations:
         return "max_evaluations"
     if config.stagnation_generations is not None and stagnant >= config.stagnation_generations:
         return "stagnation"

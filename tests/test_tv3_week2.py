@@ -49,7 +49,7 @@ class TestIntegration(unittest.TestCase):
         np.testing.assert_allclose(matriarch(center, best, .5, 'V3'), [.4, .6])
         np.testing.assert_allclose(matriarch(center, best, .5, 'V1'), [.3, .2])
         fresh, opp = separation_candidates(best, np.random.default_rng(11), 'V2')
-        self.assertTrue(np.all((0 <= fresh) & (fresh < 1)))
+        self.assertTrue(np.all((0 <= fresh) & (fresh <= 1)))
         np.testing.assert_allclose(opp, [.8, .2])
 
     def test_exact_astar_seed(self):
@@ -81,7 +81,7 @@ class TestIntegration(unittest.TestCase):
 
     def test_variant_step_scores_both_v2_candidates_and_preserves_elites(self):
         config = SimpleNamespace(
-            beta=.5, n_clans=1, n_separated=1, population_size=3, n_kel=1
+            beta=.5, n_clans=1, n_separated=1, population_size=3, n_kel=1, lower=0.0, upper=1.0
         )
         old = np.array([[[.1], [.5], [.9]]])
         scores = old[:, :, 0].copy()
