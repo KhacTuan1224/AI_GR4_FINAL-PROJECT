@@ -1,4 +1,4 @@
-"""Thí nghiệm E4 (độ nhạy tham số) và E5 (so sánh biến thể V0–V4) của EHO.
+"""Thí nghiệm E4 (độ nhạy tham số) và E5 (so sánh biến thể V0-V4) của EHO.
 
 Mọi lần chạy dùng cùng ngân sách số lần đánh giá và cùng tập đường ứng viên; kết quả ghi CSV vào
 experiments/results/eho.
@@ -90,7 +90,7 @@ def e4_sensitivity(network_name="siouxfalls", top_k=30, variant="V1", grid=E4_GR
 
 
 def e5_variants(cases, config, variants=("V0", "V1", "V2", "V3", "V4"), seeds=SEEDS):
-    """So sánh V0–V4 với cùng cấu hình và ngân sách. V0 chạy đúng sách nên không có elitism.
+    """So sánh V0-V4 với cùng cấu hình và ngân sách. V0 chạy đúng sách nên không có elitism.
 
     Trả về (bảng tổng hợp, bảng từng seed, đường hội tụ trung bình).
     """

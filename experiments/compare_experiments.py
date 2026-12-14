@@ -1,4 +1,4 @@
-"""E6: A* và EHO trên kịch bản K1–K6; E7: thời gian chạy theo kích thước mạng.
+"""E6: A* và EHO trên kịch bản K1-K6; E7: thời gian chạy theo kích thước mạng.
 
 Mọi kết quả chấm bằng evaluate() dùng chung; CSV ghi vào experiments/results/compare.
 """

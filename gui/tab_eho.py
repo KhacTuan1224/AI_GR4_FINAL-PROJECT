@@ -16,8 +16,8 @@ from algorithms.eho.variants import run_variant
 from gui.plotting import draw_flows
 from gui.workers import start_task
 
-VARIANT_LABELS = {"V0": "V0 – đúng sách", "V1": "V1 – + elitism", "V2": "V2 – + opposition",
-                  "V3": "V3 – + matriarch có hướng", "V4": "V4 – + khởi tạo từ A*"}
+VARIANT_LABELS = {"V0": "V0 - đúng sách", "V1": "V1 - + elitism", "V2": "V2 - + opposition",
+                  "V3": "V3 - + matriarch có hướng", "V4": "V4 - + khởi tạo từ A*"}
 REDRAW_SECONDS = 0.2
 
 
@@ -51,7 +51,7 @@ class EHOTab(QWidget):
         column = QVBoxLayout(panel)
         d = DEFAULT_CONFIG
 
-        box = QGroupBox("Tham số EHO (mặc định theo E4–E5)")
+        box = QGroupBox("Tham số EHO (mặc định theo E4-E5)")
         form = QFormLayout(box)
         self.variant_box = QComboBox()
         for code, label in VARIANT_LABELS.items():

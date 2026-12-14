@@ -1,4 +1,4 @@
-"""Bộ tham số EHO mặc định (C08), chốt từ thí nghiệm E4–E5 (experiments/eho_E4_E5.ipynb).
+"""Bộ tham số EHO mặc định (C08), chốt từ thí nghiệm E4-E5 (experiments/eho_E4_E5.ipynb).
 
 Dùng cho tab EHO trên GUI và thí nghiệm E6 của TV4.
 - DEFAULT_VARIANT: V4 (khởi tạo một con voi từ nghiệm A*) khi đã có kết quả A*.

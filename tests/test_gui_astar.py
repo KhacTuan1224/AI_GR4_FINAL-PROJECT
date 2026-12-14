@@ -1,4 +1,4 @@
-"""Kiểm thử giao diện (D01–D04, A10) ở chế độ không màn hình. Bỏ qua nếu chưa cài PySide6."""
+"""Kiểm thử giao diện (D01-D04, A10) ở chế độ không màn hình. Bỏ qua nếu chưa cài PySide6."""
 import json
 import os
 import tempfile

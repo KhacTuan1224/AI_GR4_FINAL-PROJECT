@@ -1,4 +1,4 @@
-"""Tab Dữ liệu: chọn mạng có sẵn hoặc sinh mạng mới, chọn kịch bản K1–K6, vẽ bản đồ tô màu theo x_e / c_e."""
+"""Tab Dữ liệu: chọn mạng có sẵn hoặc sinh mạng mới, chọn kịch bản K1-K6, vẽ bản đồ tô màu theo x_e / c_e."""
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
@@ -13,9 +13,9 @@ from data.loader import list_networks, read_network, write_network
 from data.scenarios import SCENARIOS, make_scenario
 from gui.plotting import draw_flows, draw_network
 
-SCENARIO_LABELS = {"K1": "K1 – 1 cặp OD, nhu cầu thấp", "K2": "K2 – 1 cặp OD, nhu cầu cao",
-                   "K3": "K3 – nhiều cặp OD", "K4": "K4 – sự cố đóng cạnh",
-                   "K5": "K5 – giờ cao điểm", "K6": "K6 – sức chứa cứng"}
+SCENARIO_LABELS = {"K1": "K1 - 1 cặp OD, nhu cầu thấp", "K2": "K2 - 1 cặp OD, nhu cầu cao",
+                   "K3": "K3 - nhiều cặp OD", "K4": "K4 - sự cố đóng cạnh",
+                   "K5": "K5 - giờ cao điểm", "K6": "K6 - sức chứa cứng"}
 NO_FLOW = "Không (chỉ vẽ mạng)"
 
 
