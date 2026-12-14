@@ -56,6 +56,18 @@ def pick_closures(network, demand, n_closed=2, seed=0):
     return sorted(removed)
 
 
+def busiest_closures(network, demand, edge_flows, n_closed=2):
+    """n_closed cạnh đông xe nhất (theo edge_flows) mà đóng đi mọi cặp OD vẫn còn đường đi."""
+    removed = set()
+    for key in sorted(edge_flows, key=edge_flows.get, reverse=True):
+        if len(removed) == n_closed:
+            break
+        trial = removed | {key}
+        if all(d in reachable(network, o, trial) for o, d in demand.ods):
+            removed = trial
+    return sorted(removed)
+
+
 def reachable(network, source, removed=frozenset()):
     seen, queue = {source}, deque([source])
     while queue:

@@ -13,7 +13,7 @@ def _segments(network):
 
 
 def _clean(ax, title):
-    ax.set_title(title, fontsize=10)
+    ax.set_title(title, fontsize=9)
     ax.set_aspect("equal", adjustable="datalim")
     ax.set_xticks([])
     ax.set_yticks([])
