@@ -1,14 +1,25 @@
-# TV2 - Benchmark lõi EHO đến 08/12/2026
+# TV2 - Lõi EHO theo Algorithm 11 (sách Swarm Intelligence Algorithms: A Tutorial, chương 12)
 
 | Mã  | Hạn   | Kết quả                                                                                                                                               |
 | --- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | B01 | 02/12 | [EHOConfig](../../../algorithms/eho/config.py) kiểm tra α, β, kích thước clan, số voi tách, số elite và seed. `n_kel` là tên trong Python của `nKEL`. |
 | B02 | 04/12 | [Khởi tạo quần thể](../../../algorithms/eho/population.py) theo thứ tự `(clan, voi, chiều)` với một NumPy Generator cho mỗi lượt chạy.                |
-| B03 | 05/12 | [Toán tử EHO](../../../algorithms/eho/operators.py) dùng vị trí và fitness trước cập nhật, xếp hạng ổn định và cắt biên.                              |
-| B04 | 06/12 | [Script benchmark](../../tv2_benchmarks.py), [CSV](convergence.csv), [Sphere](sphere.png) và [Rastrigin](rastrigin.png).                              |
-| B05 | 10/12 | Chưa có `solver.py` trên các nhánh `main` và `hung-tv3` khi kiểm tra. Elitism và lịch sử solver thuộc mốc B05.                                        |
+| B03 | 05/12 | [Toán tử EHO](../../../algorithms/eho/operators.py): clan updating (12.1), matriarch (12.2–12.3), tách voi đực (12.4), cắt biên `[p_min, p_max]`. |
+| B04 | 06/12 | [Script benchmark](../../tv2_benchmarks.py) chạy qua `solver.solve`, [CSV](convergence.csv), [Sphere](sphere.png) và [Rastrigin](rastrigin.png).        |
+| B05 | 10/12 | [Solver](../../../algorithms/eho/solver.py): `p_best` từng clan và global best giữ qua các thế hệ (dòng 30–33), elitism `nKEL` tùy chọn, lịch sử best / mean / đa dạng / số lần đánh giá. |
+| B06 | 13/12 | Điều kiện dừng `max_generations` (Gmax), `max_evaluations`, `stagnation_generations`, `time_limit`; `callback(record)` trả `True` để dừng (cho GUI). |
+| B07 | 13/12 | [tests/test_eho.py](../../../tests/test_eho.py): kiểm tra tay từng công thức 12.1–12.4, điều kiện dừng, lịch sử, elitism.                         |
 
-Clan updating kéo các voi thường về phía matriarch theo một hệ số ngẫu nhiên riêng cho từng chiều. Matriarch chuyển đến β nhân với tâm cũ của clan. Separating thay các voi kém nhất bằng mẫu đều mới để duy trì khả năng khám phá. Trong miền liên tục `[0, 1]`, dùng `LB + (UB - LB) * r` để mẫu nằm đúng miền. [Bài tổng quan EHO, mục 2.2](https://www.mdpi.com/2227-7390/8/9/1415)
+Các công thức theo sách:
+
+| Bước | Công thức | Trong code |
+| --- | --- | --- |
+| Voi thường trong clan c | $p^{t+1}_{jc} = p^t_{jc} + \alpha (p_{best,c} - p^t_{jc}) \cdot r$ (12.1) | `p_best` là vị trí tốt nhất clan **đạt được từ trước tới nay** |
+| Matriarch | $p^{t+1} = \beta \cdot p_{center,c}$ (12.2), $p_{center,c}$ là trung bình clan (12.3) | tâm tính trên vị trí cũ |
+| Voi đực (kém nhất) | $p = p_{min} + rand \cdot (p_{max} - p_{min} + 1)$ (12.4) | giữ nguyên `+1` như sách, sau đó cắt về `[p_min, p_max]` |
+| Giữ cá thể tốt nhất | Algorithm 11, dòng 30–33 | `clan_leaders`, `global_best` trong solver |
+
+Với miền `[0, 1]`, công thức 12.4 cho `2 * rand`: khoảng một nửa số tọa độ của voi đực mới vượt 1 và bị cắt về biên 1. Bộ mã hóa luồng của TV3 yêu cầu `z` nằm trong `[0, 1]` nên bắt buộc phải cắt biên.
 
 ## Chạy lại
 
@@ -26,11 +37,11 @@ Lần chạy được lưu dùng Python 3.14.8, NumPy 2.5.5 và Matplotlib 3.11.
 
 | Hàm       | Seed | Tốt nhất ở thế hệ 0 | Tốt nhất đã gặp đến thế hệ 100 |
 | --------- | ---: | ------------------: | -----------------------------: |
-| Sphere    |   11 |          0,33083647 |                     0,00653916 |
-| Sphere    |   23 |          2,91904657 |                     0,00282021 |
-| Sphere    |   37 |          1,79439072 |                     0,00346346 |
-| Rastrigin |   11 |         10,81871310 |                     0,03967430 |
-| Rastrigin |   23 |          9,06668858 |                     0,17660609 |
-| Rastrigin |   37 |         12,15671140 |                     0,06529697 |
+| Sphere    |   11 |          0,33083647 |                     0,02542718 |
+| Sphere    |   23 |          2,91904657 |                     0,02409299 |
+| Sphere    |   37 |          1,79439072 |                     0,03851880 |
+| Rastrigin |   11 |         10,81871310 |                     0,19146331 |
+| Rastrigin |   23 |          9,06668858 |                     0,71556716 |
+| Rastrigin |   37 |         12,15671140 |                     1,23130881 |
 
-Cột `best_so_far` theo dõi giá trị tốt nhất đã gặp. Quần thể V0 ở mỗi thế hệ chỉ nhận đầu ra của ba toán tử. Rastrigin vẫn cách tối ưu 0 khoảng 0,03967-0,17661. Seed 23 dừng cải thiện sau thế hệ 44 trong ngân sách đã chọn. Đoạn nằm ngang trên biểu đồ chỉ cho thấy điểm tốt nhất đã gặp giữ nguyên trong giai đoạn đó.
+Cả hai hàm đều hội tụ về gần tối ưu 0, chứng tỏ cài đặt chạy đúng. So với bản trước khi sửa theo sách (Sphere 0,003–0,007), kết quả kém hơn vì hai điểm của sách: voi đực mới theo 12.4 thường bị đẩy ra biên, và voi thường bám theo `p_best` đã nhớ thay vì con tốt nhất hiện tại. Rastrigin seed 23 dừng cải thiện từ thế hệ 82.

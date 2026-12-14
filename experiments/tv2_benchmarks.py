@@ -12,8 +12,7 @@ from matplotlib.figure import Figure
 from numpy.typing import NDArray
 
 from algorithms.eho.config import EHOConfig
-from algorithms.eho.operators import update_population
-from algorithms.eho.population import initialize_population
+from algorithms.eho.solver import solve
 
 DIMENSION = 2
 GENERATIONS = 100
@@ -48,23 +47,11 @@ def run_benchmark(
     if generations < 0:
         raise ValueError("generations must be non-negative")
 
-    population, rng = initialize_population(config, dimension)
-    history = []
-    evaluations = 0
-    best_so_far = float("inf")
-
-    for generation in range(generations + 1):
-        scores = np.array([objective(z) for z in population.reshape(-1, dimension)])
-        evaluations += scores.size
-        population_best = float(scores.min())
-        best_so_far = min(best_so_far, population_best)
-        history.append(Measurement(generation, evaluations, population_best, best_so_far))
-
-        if generation < generations:
-            fitness = scores.reshape(population.shape[:2])
-            population = update_population(population, fitness, config, rng)
-
-    return history
+    result = solve(objective, dimension, replace(config, max_generations=generations))
+    return [
+        Measurement(row.generation, row.evaluations, row.population_best, row.best)
+        for row in result.history
+    ]
 
 
 def save_plot(name: str, runs: dict[int, list[Measurement]], output: Path) -> None:

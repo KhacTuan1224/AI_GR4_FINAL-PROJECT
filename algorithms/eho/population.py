@@ -1,4 +1,4 @@
-"""Seeded initialization of the EHO population."""
+"""Seeded initialization of the EHO population (Algorithm 11, lines 5-9)."""
 
 from numbers import Integral
 
@@ -11,7 +11,7 @@ from algorithms.eho.config import EHOConfig
 def initialize_population(
     config: EHOConfig, dimension: int
 ) -> tuple[NDArray[np.float64], np.random.Generator]:
-    """Return positions and the run's RNG for use by subsequent operators.
+    """Return positions p = p_min + (p_max - p_min) * rand and the run's RNG.
 
     Positions have shape (n_clans, elephants_per_clan, dimension).
     positions[clan, elephant] gives one z vector. In a flattened population,
@@ -26,5 +26,5 @@ def initialize_population(
         raise ValueError("dimension must be a positive integer")
 
     rng = np.random.default_rng(config.seed)
-    population = rng.random((config.n_clans, config.elephants_per_clan, dimension))
-    return population, rng
+    draws = rng.random((config.n_clans, config.elephants_per_clan, dimension))
+    return config.lower + (config.upper - config.lower) * draws, rng

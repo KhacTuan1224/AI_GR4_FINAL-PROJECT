@@ -68,10 +68,11 @@ class TestEHOWeek1(unittest.TestCase):
 
         updated = update_population(original, scores, config, rng)
 
-        # Index 0 uses the old centroid. Index 1 follows the old matriarch
-        # with distinct draws for x and y. Indices 2 and 3 are replaced.
+        # Index 0 uses the old centroid (Eq. 12.2). Index 1 follows the old matriarch
+        # with distinct draws for x and y (Eq. 12.1). Indices 2 and 3 are replaced
+        # by p_min + (p_max - p_min + 1) * rand = 2 * rand on [0, 1] (Eq. 12.4).
         np.testing.assert_allclose(
-            updated, [[[0.3, 0.175], [0.375, 0.55], [0.11, 0.22], [0.33, 0.44]]]
+            updated, [[[0.3, 0.175], [0.375, 0.55], [0.22, 0.44], [0.66, 0.88]]]
         )
         np.testing.assert_array_equal(
             original, [[[0.2, 0.8], [0.4, 0.4], [0.8, 0.2], [1.0, 0.0]]]
