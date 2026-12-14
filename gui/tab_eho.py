@@ -146,7 +146,7 @@ class EHOTab(QWidget):
             curve.plot(evaluations, [r.mean for r in self.records], alpha=0.5, label="trung bình quần thể")
         astar_result = self.state.results.get("A*")
         if astar_result is not None:
-            curve.axhline(astar_result.metrics.tstt, color="black", linestyle="--", label="A*")
+            curve.axhline(astar_result.metrics.tstt, color="#FFC857", linestyle="--", label="A*")
         curve.set(title="Đường hội tụ", xlabel="số lần đánh giá", ylabel="TSTT")
         if self.records:
             best = self.records[-1].best

@@ -182,7 +182,7 @@ class CompareTab(QWidget):
                                labels=network.n_nodes <= 40)
         self.figure.colorbar(lines, ax=list(axes[:2]), label="mức tải x / c", shrink=0.6)
         axes[2].plot([h.evaluations for h in history], [h.best for h in history], label="EHO: tốt nhất")
-        axes[2].axhline(self.results["A*"].metrics.tstt, color="black", linestyle="--", label="A*")
+        axes[2].axhline(self.results["A*"].metrics.tstt, color="#FFC857", linestyle="--", label="A*")
         axes[2].set(title="Hội tụ của EHO so với A*", xlabel="số lần đánh giá", ylabel="TSTT")
         axes[2].set_ylim(min(h.best for h in history) * 0.98, self.results["A*"].metrics.tstt * 1.15)
         axes[2].grid(alpha=0.3)

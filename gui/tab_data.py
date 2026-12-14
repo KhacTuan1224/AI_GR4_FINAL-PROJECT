@@ -158,5 +158,5 @@ class DataTab(QWidget):
         closed = set(self.state.base_network.edge_keys) - set(network.edge_keys)
         if closed:
             segments = [(network.nodes[u], network.nodes[v]) for u, v in closed]
-            ax.add_collection(LineCollection(segments, colors="black", linewidths=2, linestyles="--", zorder=3))
+            ax.add_collection(LineCollection(segments, colors="#FFC857", linewidths=2, linestyles="--", zorder=3))
         self.canvas.draw_idle()
