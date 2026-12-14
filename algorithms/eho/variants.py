@@ -1,4 +1,4 @@
-"""TV3 hooks for TV2's population solver. V2–V4 each add one change to V1."""
+"""TV3 hooks for TV2's population solver. V2-V4 each add one change to V1."""
 from math import fsum, isclose
 from typing import NamedTuple
 

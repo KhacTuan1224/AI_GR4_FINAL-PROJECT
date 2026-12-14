@@ -1,4 +1,4 @@
-"""Acceptance checks for TV2 tasks B01–B04."""
+"""Acceptance checks for TV2 tasks B01-B04."""
 
 import unittest
 from unittest.mock import Mock

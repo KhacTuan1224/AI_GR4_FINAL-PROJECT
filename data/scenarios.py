@@ -1,4 +1,4 @@
-"""Kịch bản K1–K6. Mỗi kịch bản trả về cặp (network, demand) mới, không sửa dữ liệu gốc.
+"""Kịch bản K1-K6. Mỗi kịch bản trả về cặp (network, demand) mới, không sửa dữ liệu gốc.
 
 K1 / K2: một cặp OD (mặc định cặp lớn nhất), nhu cầu nhân low / high
 K3: nhiều cặp OD (toàn bộ, hoặc top_k cặp lớn nhất)
