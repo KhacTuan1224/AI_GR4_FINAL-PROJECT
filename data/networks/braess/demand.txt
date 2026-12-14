@@ -1,0 +1,6 @@
+# Ma tran OD 4 x 4: hang = diem di, cot = diem den
+# thu tu nut: 1 2 3 4
+0 0 0 6
+0 0 0 0
+0 0 0 0
+0 0 0 0
